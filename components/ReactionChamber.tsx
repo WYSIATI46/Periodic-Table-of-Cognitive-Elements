@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { CognitiveElement, SynthesisResult, DiagnosisResult, ChatMessage } from '../types';
-import { synthesizeMolecule, diagnoseScenario, chatWithArchetype } from '../services/geminiService';
+import { synthesizeMolecule, diagnoseScenario, chatWithArchetype } from '../services/aiService';
 import { FlaskConical, Microscope, Info, Atom, Zap, RefreshCw, Undo2, Redo2, ScanLine, BrainCircuit, ArrowRight, Loader2, ClipboardList, Lightbulb, Stethoscope, Dices, BookOpen, Save, Trash2, MessageSquare, Send, User, Bot, X } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import clsx from 'clsx';
@@ -45,7 +45,7 @@ const RECIPES = [
     id: 'conspiracy',
     name: 'The Conspiracy Theorist',
     symbol: 'Ct',
-    formula: 'Ap + Cb + Dk',
+    formula: 'Fr + Cb + Dk',
     description: "Seeing patterns where none exist reinforced by Confirmation Bias, driven by Dunning-Kruger (overconfidence in hidden knowledge).",
     useCase: "A person convinced that a mundane coincidence is proof of a grand global plot, dismissing expert explanations as part of the 'cover-up'.",
     elements: ['Fr', 'Cb', 'Dk'], 
@@ -86,7 +86,7 @@ const MoleculeVisualizer: React.FC<{ result: SynthesisResult }> = ({ result }) =
                     className="absolute w-24 h-24 rounded-full border border-black/10 flex items-center justify-center bg-white shadow-2xl"
                 >
                     <div className="w-16 h-16 rounded-full border border-black/5 flex items-center justify-center">
-                         <span className="text-3xl font-display text-black">{result.symbol || result.name.substring(0,2).toUpperCase()}</span>
+                         <span className="text-3xl font-display text-black">{result.name.substring(0,2).toUpperCase()}</span>
                     </div>
                 </motion.div>
 
@@ -105,7 +105,7 @@ const MoleculeVisualizer: React.FC<{ result: SynthesisResult }> = ({ result }) =
                 {/* Stability Indicator */}
                 <div className="absolute -bottom-8 left-1/2 -translate-x-1/2 whitespace-nowrap">
                     <span className="text-[10px] font-accent font-bold tracking-[0.2em] uppercase text-black/20">
-                        Stability Index: {result.stability}%
+                        Illustrative stability: {result.stability}%
                     </span>
                 </div>
             </motion.div>
@@ -125,6 +125,7 @@ const ReactionChamber: React.FC<ReactionChamberProps> = ({
   const [activeTab, setActiveTab] = useState<'synthesis' | 'diagnosis' | 'notebook'>('synthesis');
   const [synthesisResult, setSynthesisResult] = useState<SynthesisResult | null>(null);
   const [isSynthesizing, setIsSynthesizing] = useState(false);
+  const [aiError,setAiError]=useState("");
   
   // Notebook State
   const [savedResults, setSavedResults] = useState<SynthesisResult[]>([]);
@@ -177,31 +178,22 @@ const ReactionChamber: React.FC<ReactionChamberProps> = ({
           return JSON.stringify(symbols) === JSON.stringify(recipeSymbols);
       });
 
-      // Min delay for UX
-      setTimeout(async () => {
-          if (match) {
-              setSynthesisResult({
-                name: match.name,
-                formula: match.formula,
-                description: match.description,
-                useCase: match.useCase,
-                stability: match.stability,
-                type: match.type as 'Archetype'
-              });
-          } else {
-              const geminiResult = await synthesizeMolecule(elementsToSynthesize);
-              setSynthesisResult(geminiResult);
-          }
-          setIsSynthesizing(false);
-      }, 1500);
+      setAiError('');
+      try {
+        if (match) setSynthesisResult({name:match.name,formula:match.formula,description:match.description,useCase:match.useCase,stability:match.stability,type:match.type as SynthesisResult['type']});
+        else setSynthesisResult(await synthesizeMolecule(elementsToSynthesize));
+      } catch(error) {setAiError(error instanceof Error?error.message:'Synthesis unavailable. Try a built-in recipe.');}
+      finally {setIsSynthesizing(false);}
+
   };
 
   const handleSynthesize = () => {
-    if (selectedElements.length === 0) return;
+    if (selectedElements.length === 0 || isSynthesizing) return;
     performSynthesis(selectedElements);
   };
 
   const handleWildCard = () => {
+    if(isSynthesizing)return;
     const count = Math.floor(Math.random() * 3) + 2; 
     const shuffled = [...ELEMENTS].sort(() => 0.5 - Math.random());
     const randomSelection = shuffled.slice(0, count);
@@ -220,15 +212,15 @@ const ReactionChamber: React.FC<ReactionChamberProps> = ({
 
   // --- Diagnosis Logic ---
   const handleDiagnose = async () => {
-    if (!scenarioInput.trim()) return;
+    if (!scenarioInput.trim() || isDiagnosing) return;
     setIsDiagnosing(true);
     setDiagnosisResult(null);
     
-    setTimeout(async () => {
-      const result = await diagnoseScenario(scenarioInput);
-      setDiagnosisResult(result);
-      setIsDiagnosing(false);
-    }, 1500);
+    setAiError('');
+    try{setDiagnosisResult(await diagnoseScenario(scenarioInput));}
+    catch(error){setAiError(error instanceof Error?error.message:'Scenario analysis unavailable.');}
+    finally{setIsDiagnosing(false);}
+
   };
 
   const loadDiagnosisToChamber = () => {
@@ -250,7 +242,7 @@ const ReactionChamber: React.FC<ReactionChamberProps> = ({
   };
 
   const handleChatSend = async () => {
-      if (!chatInput.trim() || !synthesisResult) return;
+      if (!chatInput.trim() || !synthesisResult || isChatTyping) return;
       
       const userMsg: ChatMessage = { role: 'user', content: chatInput };
       const updatedHistory = [...chatHistory, userMsg];
@@ -258,14 +250,17 @@ const ReactionChamber: React.FC<ReactionChamberProps> = ({
       setChatInput('');
       setIsChatTyping(true);
 
-      const responseText = await chatWithArchetype(updatedHistory, synthesisResult);
-      
-      setIsChatTyping(false);
-      setChatHistory([...updatedHistory, { role: 'model', content: responseText }]);
+      setAiError('');
+      try{const responseText=await chatWithArchetype(updatedHistory,synthesisResult);setChatHistory([...updatedHistory,{role:'model',content:responseText}]);}
+      catch(error){setAiError(error instanceof Error?error.message:'Roleplay unavailable.');setChatInput(chatInput);setChatHistory(chatHistory);}
+      finally{setIsChatTyping(false);}
+
   };
 
   return (
     <div className="flex flex-col gap-8 h-full">
+      <p className="text-xs text-black/60">Educational simulations, not clinical diagnoses. Ratings are illustrative, not validated measures. AI requests send selected elements, scenarios or recent roleplay messages; avoid private details.</p>
+      {aiError && <p role="alert" className="text-sm text-red-700">{aiError}</p>}
       {/* Main Container */}
       <div className="w-full flex-grow flex flex-col relative bg-white rounded-[32px] overflow-hidden shadow-2xl shadow-black/5 border border-black/5">
           
@@ -484,7 +479,7 @@ const ReactionChamber: React.FC<ReactionChamberProps> = ({
                                  
                                  <div className="space-y-4">
                                      <h3 className="text-[10px] font-accent font-bold text-black/20 uppercase tracking-[0.2em] px-2">
-                                         Detected Signatures
+                                         Possible mechanisms
                                      </h3>
                                      {diagnosisResult.elements.map((el, i) => {
                                          const elementDef = ELEMENTS.find(e => e.symbol === el.symbol);
@@ -504,7 +499,7 @@ const ReactionChamber: React.FC<ReactionChamberProps> = ({
                                                 <div className="flex-grow min-w-0">
                                                     <div className="flex justify-between items-center mb-2">
                                                         <span className="text-sm font-bold text-black">{elementDef.name}</span>
-                                                        <span className="text-[10px] font-accent font-bold text-black/20">{el.confidence}%</span>
+                                                        <span className="text-[10px] font-accent font-bold text-black/20">Fit: {el.confidence}/100 (illustrative)</span>
                                                     </div>
                                                     <p className="text-xs text-black/40 leading-relaxed italic">
                                                         "{el.reasoning}"
@@ -516,6 +511,7 @@ const ReactionChamber: React.FC<ReactionChamberProps> = ({
                                  </div>
 
                                  <button 
+                                    disabled={!diagnosisResult.elements.length}
                                     onClick={loadDiagnosisToChamber}
                                     className="w-full py-4 bg-black text-white text-[11px] font-accent font-bold uppercase tracking-[0.2em] rounded-full shadow-2xl hover:scale-[1.02] transition-all"
                                  >
