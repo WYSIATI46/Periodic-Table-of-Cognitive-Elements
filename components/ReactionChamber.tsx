@@ -283,7 +283,7 @@ const ReactionChamber: React.FC<ReactionChamberProps> = ({
                   activeTab === 'diagnosis' ? "text-black bg-white" : "text-black/30 hover:text-black/60 hover:bg-white/50"
                 )}
               >
-                 Diagnosis
+                 Scenario Analysis
                  {activeTab === 'diagnosis' && <div className="absolute bottom-0 left-0 right-0 h-0.5 bg-black"></div>}
               </button>
               <button 
@@ -499,7 +499,6 @@ const ReactionChamber: React.FC<ReactionChamberProps> = ({
                                                 <div className="flex-grow min-w-0">
                                                     <div className="flex justify-between items-center mb-2">
                                                         <span className="text-sm font-bold text-black">{elementDef.name}</span>
-                                                        <span className="text-[10px] font-accent font-bold text-black/20">Fit: {el.confidence}/100 (illustrative)</span>
                                                     </div>
                                                     <p className="text-xs text-black/40 leading-relaxed italic">
                                                         "{el.reasoning}"
@@ -510,6 +509,7 @@ const ReactionChamber: React.FC<ReactionChamberProps> = ({
                                      })}
                                  </div>
 
+                                 <div className="p-6 bg-[#f5f2ed] border border-black/5 rounded-3xl"><h3 className="font-display text-xl mb-2">Questions and interventions</h3><p className="text-sm leading-relaxed">{diagnosisResult.recommendation}</p></div>
                                  <button 
                                     disabled={!diagnosisResult.elements.length}
                                     onClick={loadDiagnosisToChamber}
@@ -525,7 +525,7 @@ const ReactionChamber: React.FC<ReactionChamberProps> = ({
                                  </div>
                                  <h3 className="text-xl font-display">Diagnostic Protocol</h3>
                                  <p className="text-xs text-black/40 mt-3 leading-relaxed max-w-[240px]">
-                                     Enter a real-world scenario to detect active signatures and receive behavioral science-informed interventions.
+                                     Enter a scenario to explore possible mechanisms and behavioral science-informed questions.
                                  </p>
                              </div>
                         )}

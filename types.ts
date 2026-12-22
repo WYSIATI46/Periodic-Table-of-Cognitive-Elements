@@ -35,7 +35,6 @@ export interface DiagnosisResult {
   recommendation: string; // Actionable next steps
   elements: {
     symbol: string;
-    confidence: number;
     reasoning: string;
   }[];
 }
@@ -44,3 +43,4 @@ export interface ChatMessage {
   role: 'user' | 'model';
   content: string;
 }
+

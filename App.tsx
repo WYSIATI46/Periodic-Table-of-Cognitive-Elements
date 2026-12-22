@@ -105,7 +105,7 @@ const App: React.FC = () => {
                 <strong className="text-black font-semibold">What is this?</strong> An interactive mapping of cognitive vulnerabilities, visualizing the interplay between systemic load and individual choice performance. This tool helps you document the ephemeral glass of institutional logic.
               </p>
               <p>
-                <strong className="text-black font-semibold">How it works:</strong> Click <strong>Begin</strong> to explore the interactive table. Select different cognitive elements to synthesize archetypes or diagnose real-world scenarios in the Reaction Chamber.
+                <strong className="text-black font-semibold">How it works:</strong> Click <strong>Begin</strong> to explore the interactive table. Select different cognitive elements to synthesize archetypes or explore possible mechanisms in scenarios in the Reaction Chamber.
               </p>
               <p>
                 <strong className="text-black font-semibold">The Goal:</strong> To provide a tactile, visual way to map vulnerabilities, understand decision-making patterns, and generate behavioral science-informed interventions.
